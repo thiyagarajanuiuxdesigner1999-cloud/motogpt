@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoGPT live app</title>
+<meta name="description" content="A working prototype of MotoGPT, a motorcycle discovery and ownership app with a dark, orange-accented interface. People browse and filter bikes, chat with a rule-based bike finder, compare models, calculate EMI and running costs, preview colours and accessories, and manage a garage, fuel log, rides and a rider community. It adapts between a phone layout with bottom tabs and a desktop layout with a sidebar, like a shipped mobile and web app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0B0D10;--sf:#15181D;--rs:#1E2228;--ln:#2A2F37;--ac:#FF5A1F;--as:#3A1E14;--tx:#F5F6F7;--mu:#9AA1AB;--ok:#2BD576;--wa:#FFB020;--dg:#FF4D5E;--in:#4DA3FF}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#06070A;color:var(--tx);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Manrope,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+img{max-width:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100%;background:var(--bg)}
+#side{position:sticky;top:0;height:100vh;background:var(--sf);border-right:1px solid var(--ln);padding:24px 18px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:9px;font:700 19px Sora,Manrope,system-ui,sans-serif;margin-bottom:22px;background:none;border:0;padding:0}
+.logo b{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--ac);color:#fff;font:800 17px Manrope,system-ui,sans-serif}
+.nv{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--mu);font-weight:600;background:none;border:0;text-align:left;min-height:44px}
+.nv:hover{color:var(--tx);background:var(--rs)}
+.nv.on{background:var(--as);color:var(--tx)}.nv.on svg{stroke:var(--ac)}
+.pro{margin-top:auto;background:var(--as);border:1px solid #ff5a1f66;border-radius:16px;padding:14px;text-align:left}
+.pro b{display:block}.pro span{color:var(--mu);font-size:13px}
+main{display:flex;flex-direction:column;min-height:100vh}
+#top{display:flex;align-items:center;gap:14px;padding:22px 36px 6px}
+#top h1{font-size:26px;flex:1}
+.sbox{display:flex;align-items:center;gap:10px;background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:0 14px;height:46px;width:min(320px,30vw)}
+.sbox input{background:none;border:0;outline:0;flex:1;font-size:15px}
+.ib{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--rs);border:0;flex:none}
+.ib i{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--ac)}
+.av{display:grid;place-items:center;border-radius:50%;background:var(--ac);color:#fff;font-weight:800;flex:none;border:0}
+#view{padding:18px 36px 60px;display:flex;flex-direction:column;gap:22px;max-width:1240px;width:100%}
+#tabs{display:none}
+#mtop{display:none}
+.pv{display:flex;align-items:center;gap:8px;border:1px solid var(--ln);background:var(--sf);border-radius:12px;padding:0 14px;height:44px;font-weight:700;font-size:14px}
+/* phone layout */
+.m body{background:var(--bg)}
+.m #app{grid-template-columns:1fr}
+.m #side,.m #top{display:none}
+.m #view{padding:8px 18px 104px;gap:18px}
+.m #mtop{display:flex;align-items:center;gap:12px;padding:14px 18px 4px}
+.m #mtop h1{flex:1;font-size:22px}
+.m #tabs{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--sf);border-top:1px solid var(--ln);padding:8px 8px calc(14px + env(safe-area-inset-bottom,0px))}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--mu);font-size:11px;font-weight:600;min-height:48px}
+#tabs .on{color:var(--ac)}#tabs .on svg{stroke:var(--ac)}
+.phone body{background:#06070A;display:grid;place-items:center;padding:24px 0}
+.phone #app{width:390px;height:844px;min-height:0;border-radius:44px;border:10px solid #23272e;overflow:hidden;position:relative;box-shadow:0 30px 80px #000a}
+.phone main{height:100%;overflow-y:auto;min-height:0}
+.phone #tabs{position:absolute}
+.phone .pvx{display:flex}
+.pvx{display:none;position:fixed;top:20px;right:24px;z-index:9}
+</style>
+<div id="app">
+  <aside id="side"></aside>
+  <main>
+    <header id="top"><h1 id="ttl">Home</h1>
+      <label class="sbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA1AB" stroke-width="1.8" stroke-linecap="round"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg><input id="gsearch" placeholder="Search bikes, gear, help" aria-label="Search"></label>
+      <button class="pv" data-act="phone">Phone view</button>
+      <button class="ib" data-go="notifications" aria-label="Notifications" id="bell"></button>
+      <button class="av" data-go="profile" style="width:44px;height:44px">AK</button>
+    </header>
+    <header id="mtop"></header>
+    <div id="view"><p style="color:#9AA1AB">Loading MotoGPT…</p></div>
+  </main>
+  <nav id="tabs"></nav>
+</div>
+<button class="pv pvx" data-act="phone">Exit phone view</button>
+<style>
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:18px}
+.row{display:flex;align-items:center;gap:12px}
+.col{display:flex;flex-direction:column;gap:12px}
+.g2,.g3,.g4{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.side2{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;align-items:start}
+.m .g4,.m .g3{grid-template-columns:repeat(2,minmax(0,1fr))}.m .side2{grid-template-columns:1fr}.m .g2:has(>.card),.m .g2:has(>.col),.m .g3:has(>.bk){grid-template-columns:1fr}.m .vb{display:none}
+.mu{color:var(--mu)}.sm{font-size:13px}.ac{color:var(--ac)}.okc{color:var(--ok)}.wac{color:var(--wa)}.dgc{color:var(--dg)}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:12px}.sec h2{font-size:18px}
+.lk{background:none;border:0;color:var(--ac);font-weight:700;padding:6px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:14px;border:1px solid transparent;background:var(--ac);color:#fff;font-weight:700;font-size:15px}
+.btn.s{background:var(--rs);border-color:var(--ln);color:var(--tx)}.btn.w{width:100%}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--as);color:var(--ac);font-size:11px;font-weight:700;white-space:nowrap}
+.pill.ok{background:#123524;color:var(--ok)}.pill.wa{background:#3A2C12;color:var(--wa)}.pill.dg{background:#3A1418;color:var(--dg)}.pill.g{background:var(--rs);color:var(--tx)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--ln);background:var(--sf);border-radius:99px;padding:8px 14px;font-weight:600;font-size:13px;min-height:40px}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.sq{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--as);flex:none}
+.tile{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.tile .v{font:800 22px Manrope,system-ui,sans-serif}
+button.tile:hover,button.bk:hover,.li:hover{border-color:#ff5a1f88}
+.bk{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.bk img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px}
+.bk h3{font:700 15px Manrope,system-ui,sans-serif}
+.price{font-weight:800;font-size:16px;color:var(--ac)}
+.lst{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:4px 16px}
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ln);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.li:last-child{border-bottom:0}.li .t{font-weight:600}.li img{width:64px;height:48px;object-fit:cover;border-radius:10px;flex:none}
+.hero{position:relative;border-radius:22px;overflow:hidden;min-height:240px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:22px;background-size:cover;background-position:center}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0b0d1000 25%,#0b0d10f2)}
+.hero>*{position:relative}
+.hero h2{font-size:clamp(24px,3vw,34px)}
+.bar{height:8px;border-radius:4px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:4px}
+.fld{display:flex;flex-direction:column;gap:7px}.fld label{font-size:13px;font-weight:600;color:var(--mu)}
+.in{background:var(--sf);border:1px solid var(--ln);border-radius:14px;min-height:50px;padding:0 14px;font-size:16px;width:100%}
+textarea.in{padding:12px 14px;min-height:96px;resize:vertical}
+select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#9AA1AB 50%),linear-gradient(135deg,#9AA1AB 50%,transparent 50%);background-position:calc(100% - 20px) 22px,calc(100% - 15px) 22px;background-size:5px 5px;background-repeat:no-repeat}
+input[type=range]{width:100%;accent-color:var(--ac);height:28px}
+.seg{display:flex;gap:4px;background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:4px}
+.seg button{flex:1;border:0;background:none;border-radius:10px;padding:10px 6px;font-weight:600;color:var(--mu);font-size:13px;min-height:40px}
+.seg .on{background:var(--ac);color:#fff}
+.note{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;font-size:13px;font-weight:500;background:#4da3ff1f;border:1px solid #4da3ff66}
+.note.wa{background:#ffb0201f;border-color:#ffb02066}.note.dg{background:#ff4d5e1f;border-color:#ff4d5e66}.note.ok{background:#2bd5761f;border-color:#2bd57666}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:14px}.kv span:first-child{color:var(--mu)}.kv b{text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--ln)}th{background:var(--rs);font-weight:700}td.best{color:var(--ac);font-weight:800}
+.tw{overflow-x:auto;border:1px solid var(--ln);border-radius:16px;background:var(--sf)}
+.bubble{max-width:min(560px,82%);padding:12px 14px;border-radius:16px;background:var(--sf);border:1px solid var(--ln);white-space:pre-line}
+.me{align-self:flex-end;background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+.chk{display:flex;align-items:center;gap:12px;padding:10px 0;background:none;border:0;width:100%;text-align:left;min-height:44px}
+.box{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;border:1.5px solid var(--mu);flex:none}
+.chk.on .box{background:var(--ac);border-color:var(--ac)}
+.sw{width:46px;height:46px;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;background:none;padding:0}
+.sw.on{border-color:var(--ac)}.sw i{width:34px;height:34px;border-radius:50%;display:block}
+.bars{display:flex;align-items:flex-end;gap:10px;height:140px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:flex-end;height:100%;font-size:11px;color:var(--mu)}
+.bars i{display:block;width:100%;border-radius:6px;background:var(--rs)}.bars .hi i{background:var(--ac)}
+.hbar{display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13px}
+.post .img{width:100%;aspect-ratio:16/8;object-fit:cover;border-radius:12px}
+.mini{width:40px;height:40px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;z-index:20;transition:opacity .3s}
+.ob{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:40px;padding:32px;background:var(--bg)}
+.m .ob{grid-template-columns:1fr;padding:20px;gap:20px}
+.otp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.otp input{text-align:center;font-weight:800;font-size:20px;padding:0}
+.steps{display:flex;gap:6px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--ln)}.steps .on{background:var(--ac)}
+.demo{font-size:12px;color:var(--mu)}
+</style>
+<script>
+{
+const IC={home:'M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',compass:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z',sparkle:'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z',compare:'M12 3v18M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',rupee:'M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10',palette:'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',wrench:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z',route:'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 18h6.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H15',chat:'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',user:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0',back:'M15 18l-6-6 6-6',chev:'M9 18l6-6-6-6',heart:'M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z',fuel:'M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L18 5',shield:'M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.7 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.5 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z',doc:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',check:'M20 6 9 17l-5-5',star:'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',send:'M22 2 11 13M22 2l-7 20-4-9-9-4z',x:'M18 6 6 18M6 6l12 12',plus:'M12 5v14M5 12h14',alert:'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',gauge:'M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0',pin:'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',lock:'M5 11h14v11H5zM7 11V7a5 5 0 0 1 10 0v4',flag:'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7',bag:'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',trend:'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6'};
+const ic=(n,c='#F5F6F7',s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const lakh=n=>'₹'+(n/100000).toFixed(n%100000?2:1).replace(/\.?0+$/,'')+'L';
+const B=[
+ {id:'apex',n:'Apex RR 400',img:'sport',cat:'Sport',price:320000,cc:399,hp:46,nm:38,kmpl:30,kg:178,seat:815,tank:14,abs:'Dual',rate:4.6,svc:3400,ins:15800},
+ {id:'trail',n:'Trailmaster 450',img:'adv',cat:'Adventure',price:289000,cc:452,hp:40,nm:40,kmpl:28,kg:185,seat:790,tank:17,abs:'Dual',rate:4.7,svc:2900,ins:14600},
+ {id:'heritage',n:'Heritage 350',img:'cru',cat:'Cruiser',price:210000,cc:349,hp:20,nm:27,kmpl:35,kg:176,seat:805,tank:13,abs:'Single',rate:4.5,svc:2400,ins:11200},
+ {id:'strada',n:'Strada 250',img:'sport',cat:'Sport',price:180000,cc:249,hp:30,nm:24,kmpl:34,kg:158,seat:790,tank:12,abs:'Dual',rate:4.3,svc:2200,ins:9800},
+ {id:'ridge',n:'Ridge 390',img:'adv',cat:'Adventure',price:340000,cc:373,hp:43,nm:37,kmpl:27,kg:182,seat:825,tank:14.5,abs:'Dual',rate:4.4,svc:3100,ins:16200},
+ {id:'boulevard',n:'Boulevard 650',img:'cru',cat:'Cruiser',price:350000,cc:648,hp:47,nm:52,kmpl:25,kg:202,seat:740,tank:13.7,abs:'Dual',rate:4.6,svc:3600,ins:17400},
+ {id:'corsa',n:'Corsa 200',img:'sport',cat:'Commuter',price:150000,cc:199,hp:25,nm:19,kmpl:38,kg:150,seat:795,tank:11,abs:'Single',rate:4.2,svc:1800,ins:8200},
+ {id:'summit',n:'Summit 300',img:'adv',cat:'Adventure',price:250000,cc:293,hp:27,nm:25,kmpl:31,kg:170,seat:800,tank:15,abs:'Dual',rate:4.3,svc:2500,ins:12100}];
+const bk=id=>B.find(b=>b.id===id)||B[1];
+const SKEY='motogpt-live-v1';
+const D={signed:true,profile:{budget:300000,seat:800,use:'mixed',pillion:true,exp:'Intermediate',name:'Arjun Kumar',city:'Coimbatore'},saved:['trail','heritage'],cmp:['trail','heritage'],
+ chat:[{me:0,t:'Hi Arjun. Tell me how you ride, your budget and anything that matters, like seat height or pillion. I will suggest bikes and explain each pick.'}],
+ disc:{q:'',cat:'All',max:400000,sort:'match'},btab:'Overview',ftab:'EMI',emi:{bike:'trail',down:60000,rate:10.5,ten:36},fuel:{daily:40,days:24,price:102.6},
+ studio:{bike:'apex',col:0,fin:'Matte',parts:['guard','bag']},
+ g:{odo:12480,next:13000,tasks:[{id:1,t:'Periodic service',due:'At 13,000 km or by 12 Jan',lvl:'wa'},{id:2,t:'Chain clean & lube',due:'Overdue by 180 km',lvl:'dg'},{id:3,t:'Brake pad check',due:'At 15,000 km',lvl:''}],done:[{t:'First paid service',d:'2 Oct 2026 · 5,000 km',c:2800},{t:'Free check-up',d:'30 Aug 2026 · 1,000 km',c:0}],
+   docs:[{t:'Insurance policy',exp:'2027-08-13'},{t:'Pollution certificate',exp:'2027-02-13'},{t:'Registration certificate',exp:''},{t:'Extended warranty',exp:'2029-08-14'}],
+   fills:[{d:'27 Nov',odo:11500,l:9.0,p:102.6},{d:'4 Dec',odo:11752,l:8.9,p:102.6},{d:'11 Dec',odo:11996,l:9.2,p:102.6},{d:'18 Dec',odo:12240,l:8.8,p:102.6}]},
+ ride:{from:'Saibaba Colony',to:'Valparai',dist:212,speed:38,checks:[1,1,1,0,1,0]},
+ posts:[{id:1,n:'Karthik R',m:'Trailmaster 450 · 2h',tg:'Trip',t:'Coimbatore to Valparai this Sunday. 40 hairpins, zero drama. Fuel stop at Pollachi.',img:'ride',l:124},{id:2,n:'Meena S',m:'Heritage 350 · 5h',tg:'Tip',t:'Chain lube tip: apply after a ride while the chain is warm, then let it sit overnight.',l:310},{id:3,n:'Rahul V',m:'Apex RR 400 · 1d',tg:'Review',t:'First 1,000 km: smooth engine, a little hot in traffic. About 31 km/l in mixed riding.',img:'sport',l:87}],liked:[],
+ notif:[{t:'Service due in 520 km',s:'Trailmaster 450',go:'garage',r:0},{t:'Recall notice: rear brake hose check',s:'Free at your dealer',go:'garage',r:0},{t:'Price drop: Ridge 390',s:'₹6,000 lower in Coimbatore',go:'bike-ridge',r:0},{t:'Karthik replied to your question',s:'Chain lube tip',go:'community',r:1}],
+ booked:null,ob:{step:0,phone:'',otp:''},bk:{dealer:0,day:'Sat 26',time:'2 PM'},plan:'Yearly',pro:false,set:{svc:true,recall:true,price:true,community:false,ridemode:true,share:false},units:'km',builds:[],myb:[{id:'heritage',nick:'Dad\'s bike',odo:32100}],joined:[0,1],
+ trips:[{img:'ride',t:'Valparai loop',d:'14 Dec',km:214,h:5.8,note:'Misty at Aliyar, dry roads after 8 AM'},{img:'adv',t:'Ooty via Kotagiri',d:'29 Nov',km:186,h:5.2,note:'Cold at the top, carry a liner'},{img:'ride',t:'Siruvani dam',d:'16 Nov',km:96,h:2.7,note:''},{img:'cru',t:'Palani temple run',d:'2 Nov',km:248,h:6.1,note:''}]};
+let S;try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
+S=Object.assign(structuredClone(D),S||{});for(const k of Object.keys(D))if(S[k]===undefined)S[k]=structuredClone(D[k]);
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}};
+// scoring for the finder
+const useFit={city:{Commuter:16,Sport:6,Cruiser:8,Adventure:4},touring:{Adventure:18,Cruiser:12,Sport:4,Commuter:0},sport:{Sport:18,Adventure:6,Cruiser:0,Commuter:4},mixed:{Adventure:14,Sport:9,Cruiser:9,Commuter:8},trail:{Adventure:20,Sport:0,Cruiser:0,Commuter:2}};
+const score=(b,p=S.profile)=>{let s=52+(b.rate-4.4)*15,why=[],off=[];
+ if(b.price<=p.budget){s+=10;why.push(`Fits your ${lakh(p.budget)} budget at ${lakh(b.price)}`)}else{s-=Math.min(40,Math.round((b.price-p.budget)/p.budget*120));off.push(`${lakh(b.price-p.budget)} over budget`)}
+ if(b.seat<=p.seat){s+=8;why.push(`${b.seat} mm seat, within your ${p.seat} mm limit`)}else{s-=Math.min(20,(b.seat-p.seat)/2);off.push(`Seat ${b.seat} mm is above your ${p.seat} mm limit`)}
+ const f=(useFit[p.use]||useFit.mixed)[b.cat]||0;s+=f;if(f>=12)why.push(`${b.cat} suits ${({city:'city commuting',touring:'touring',sport:'spirited riding',mixed:'city plus highway',trail:'trails'})[p.use]}`);
+ if(p.pillion&&b.cat!=='Sport'){s+=3;why.push('Comfortable for a pillion')}else if(p.pillion){off.push('Pillion seat is small')}
+ if(b.abs==='Dual')s+=3;else off.push('Single-channel ABS');
+ if(b.kmpl>=33)why.push(`Strong mileage, about ${b.kmpl} km/l`);if(b.kg>=185)off.push(`Heavier at ${b.kg} kg`);
+ return {s:Math.max(30,Math.min(99,Math.round(s))),why,off}};
+const ranked=()=>B.map(b=>({b,...score(b)})).sort((a,c)=>c.s-a.s);
+const emi=(P,rate,n)=>{const r=rate/1200;return r?P*r*(1+r)**n/((1+r)**n-1):P/n};
+const fuelMo=b=>S.fuel.daily*S.fuel.days/b.kmpl*S.fuel.price;
+const tco=b=>({price:b.price,fuel:fuelMo(b)*60,svc:b.svc*5,ins:Math.round(b.ins*0.8*4+b.ins)});
+const econ=()=>{const f=S.g.fills;const e=[];for(let i=1;i<f.length;i++)e.push((f[i].odo-f[i-1].odo)/f[i].l);return e};
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const daysTo=s=>{if(!s)return null;const [y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-today())/864e5)};
+// shared bits
+const bikeCard=b=>{const sc=score(b).s,sv=S.saved.includes(b.id);return `<button class="bk" data-go="bike-${b.id}"><img src="${b.img}.jpg" alt="${esc(b.n)}"><div class="row"><span class="pill">${b.cat}</span><span class="pill g">${sc}% match</span><span style="flex:1"></span><span data-act="save:${b.id}" role="button" aria-label="Save">${ic('heart',sv?'#FF5A1F':'#9AA1AB',18)}</span></div><h3>${esc(b.n)}</h3><span class="mu sm">${b.cc}cc · ${b.hp} hp · ${b.kmpl} km/l</span><div class="row"><span class="price">${lakh(b.price)}</span><span style="flex:1"></span>${ic('star','#FFB020',14)}<b class="sm">${b.rate}</b></div></button>`};
+const tile=(l,v,o={})=>`<${o.go?'button data-go="'+o.go+'"':'div'} class="tile"${o.hl?' style="background:var(--as);border-color:var(--ac)"':''}>${o.ic?`<span class="sq" style="width:36px;height:36px">${ic(o.ic,'#FF5A1F',18)}</span>`:''}<span class="mu sm">${l}</span><span class="v ${o.c||''}">${v}</span>${o.s?`<span class="sm ${o.sc||'mu'}">${o.s}</span>`:''}</${o.go?'button':'div'}>`;
+const li=(o)=>`<${o.go||o.act?'button':'div'} class="li"${o.go?` data-go="${o.go}"`:''}${o.act?` data-act="${o.act}"`:''}>${o.ic?`<span class="sq" ${o.bg?`style="background:${o.bg}"`:''}>${ic(o.ic,o.c||'#FF5A1F')}</span>`:''}${o.img?`<img src="${o.img}.jpg" alt="">`:''}<span style="flex:1"><span class="t">${o.t}</span>${o.s?`<br><span class="mu sm">${o.s}</span>`:''}</span>${o.r?`<b class="${o.rc||''}">${o.r}</b>`:''}${o.tg||''}${o.go&&!o.r&&!o.tg?ic('chev','#9AA1AB',18):''}</${o.go||o.act?'button':'div'}>`;
+const meter=(l,v,p,c='var(--ac)',s='')=>`<div class="col" style="gap:8px"><div class="sec"><span class="mu">${l}</span><b>${v}</b></div><div class="bar"><i style="width:${Math.max(2,Math.min(100,p*100))}%;background:${c}"></i></div>${s?`<span class="mu sm">${s}</span>`:''}</div>`;
+const seg=(id,arr,on)=>`<div class="seg">${arr.map(a=>`<button data-act="${id}:${a}" class="${a===on?'on':''}">${a}</button>`).join('')}</div>`;
+const chips=(id,arr,on)=>`<div class="chips">${arr.map(a=>`<button class="chip ${(Array.isArray(on)?on.includes(a):a===on)?'on':''}" data-act="${id}:${a}">${a}</button>`).join('')}</div>`;
+const back=`<button class="ib" data-act="back" aria-label="Back">${ic('back')}</button>`;
+const V={};
+V.home=()=>{const r=ranked().slice(0,4),g=S.g,left=g.next-g.odo,p=S.posts[0];return `
+<div class="side2"><div class="hero" style="background-image:url(sport.jpg);min-height:300px"><span class="pill" style="background:var(--ac);color:#fff;align-self:flex-start">AI Finder</span><h2>Not sure what to buy?</h2><p class="sm" style="margin:0;max-width:440px">Tell the finder how you ride and get matches with clear reasons and trade-offs.</p><button class="btn" style="align-self:flex-start;min-height:44px" data-go="finder">Try AI Bike Finder</button></div>
+<div class="card col"><div class="sec"><h2>My garage</h2><button class="lk" data-go="garage">Open</button></div>${li({img:'adv',t:'Trailmaster 450',s:`${g.odo.toLocaleString('en-IN')} km · Grey Ghost`,go:'garage',tg:`<span class="pill ${left<600?'wa':'ok'}">${left>0?left+' km to service':'Service due'}</span>`})}${meter('Next service',left+' km left',1-left/5000,'var(--wa)')}${g.tasks.some(t=>t.lvl==='dg')?meter('Chain care','Overdue',1,'var(--dg)'):meter('Chain care','Done',0.05,'var(--ok)')}</div></div>
+<div class="g4">${tile('Comparing',S.cmp.length+' bikes',{ic:'compare',go:'compare'})}${tile('EMI from',inr(emi(bk('trail').price-60000,10.5,36))+'/mo',{ic:'rupee',go:'finance'})}${tile('Avg economy',avgE().toFixed(1)+' km/l',{ic:'fuel',go:'garage'})}${tile('Next trip',`${S.ride.dist} km`,{ic:'route',go:'ride'})}</div>
+<div class="sec"><h2>Picked for you</h2><button class="lk" data-go="discover">See all</button></div><div class="g4">${r.map(x=>bikeCard(x.b)).join('')}</div>
+<div class="sec"><h2>From riders</h2><button class="lk" data-go="community">Community</button></div>${postCard(p)}`};
+const avgE=()=>{const e=econ();return e.length?e.reduce((a,b)=>a+b,0)/e.length:0};
+V.discover=()=>{const d=S.disc;let L=B.filter(b=>(d.cat==='All'||b.cat===d.cat)&&b.price<=d.max&&b.n.toLowerCase().includes(d.q.toLowerCase()));L=L.map(b=>({b,s:score(b).s}));L.sort((a,c)=>d.sort==='price'?a.b.price-c.b.price:d.sort==='mileage'?c.b.kmpl-a.b.kmpl:c.s-a.s);
+return `<div class="row" style="flex-wrap:wrap"><input class="in" id="dq" placeholder="Search bikes" value="${esc(d.q)}" style="flex:2 1 220px" aria-label="Search bikes"><select class="in" id="dsort" style="flex:1 1 160px" aria-label="Sort">${[['match','Best match'],['price','Lowest price'],['mileage','Best mileage']].map(([v,l])=>`<option value="${v}" ${d.sort===v?'selected':''}>${l}</option>`).join('')}</select></div>
+${chips('cat',['All','Sport','Adventure','Cruiser','Commuter'],d.cat)}
+<div class="card col" style="gap:6px"><div class="sec"><span class="mu">Max on-road price</span><b id="dmaxv">${lakh(d.max)}</b></div><input type="range" id="dmax" min="150000" max="400000" step="10000" value="${d.max}" aria-label="Max price"></div>
+<span class="mu sm">${L.length} bike${L.length===1?'':'s'} · match is based on your riding profile</span>
+${L.length?`<div class="g4">${L.map(x=>bikeCard(x.b)).join('')}</div>`:`<div class="card col" style="align-items:center;text-align:center;padding:40px"><span class="sq" style="width:80px;height:80px;border-radius:40px">${ic('compass','#FF5A1F',36)}</span><h2>No exact matches</h2><p class="mu" style="margin:0">Try a higher budget or another category.</p><button class="btn s" data-act="resetdisc">Reset filters</button></div>`}
+<p class="demo">Sample catalogue: bike names, specs and prices are illustrative.</p>`};
+V.bike=id=>{const b=bk(id),sc=score(b),sv=S.saved.includes(b.id),t=S.btab;return `<div class="row"><span class="vb">${back}</span><span class="pill">${b.cat}</span></div>
+<div class="side2"><div class="col"><img src="${b.img}.jpg" alt="${esc(b.n)}" style="border-radius:20px;width:100%;aspect-ratio:16/10;object-fit:cover"></div>
+<div class="col"><h1 style="font-size:32px">${esc(b.n)}</h1><span class="price" style="font-size:28px">${inr(b.price)}</span><span class="mu sm">On-road, Coimbatore · model year 2026</span>
+<div class="g2">${tile('Engine',b.cc+'cc',{ic:'gauge'})}${tile('Power',b.hp+' hp',{ic:'trend'})}${tile('Mileage',b.kmpl+' km/l',{ic:'fuel'})}${tile('Seat height',b.seat+' mm',{ic:'user'})}</div>
+<div class="row"><button class="btn s" data-act="save:${b.id}" style="flex:1">${ic('heart',sv?'#FF5A1F':'#F5F6F7',18)}${sv?'Saved':'Save'}</button><button class="btn s" data-act="addcmp:${b.id}" style="flex:1">Compare</button></div>
+<button class="btn w" data-go="book-${b.id}">Book a test ride</button><button class="btn s w" data-act="emifor:${b.id}">See EMI for this bike</button></div></div>
+${S.booked&&S.booked.id===b.id?`<div class="note ok">${ic('check','#2BD576')}<span>Test ride requested at ${esc(S.booked.dealer)}, ${esc(S.booked.when)}. The dealer will call to confirm. (Demo: nothing is sent.)</span></div>`:''}
+${seg('btab',['Overview','Specs','Costs'],t)}
+${t==='Overview'?`<div class="g2" style="align-items:start"><div class="card col"><div class="sec"><h2>Why it fits you</h2><span class="pill">${sc.s}% match</span></div>${sc.why.map(w=>`<div class="row sm">${ic('check','#2BD576',18)}${esc(w)}</div>`).join('')}${sc.off.map(w=>`<div class="row sm mu">${ic('alert','#FFB020',18)}Trade-off: ${esc(w)}</div>`).join('')}</div><div class="card col"><h2>Owner ratings</h2>${meter('Comfort',(b.rate+.1).toFixed(1),(b.rate+.1)/5)}${meter('Reliability',(b.rate-.2).toFixed(1),(b.rate-.2)/5)}${meter('Service cost',(b.rate-.5).toFixed(1),(b.rate-.5)/5)}<span class="demo">Sample ratings</span></div></div>`:
+t==='Specs'?`<div class="g2"><div class="card">${[['Displacement',b.cc+' cc'],['Max power',b.hp+' hp'],['Max torque',b.nm+' Nm'],['ABS',b.abs+'-channel']].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}</div><div class="card">${[['Kerb weight',b.kg+' kg'],['Seat height',b.seat+' mm'],['Fuel tank',b.tank+' L'],['Claimed mileage',b.kmpl+' km/l']].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>`:
+(()=>{const c=tco(b),tot=c.price+c.fuel+c.svc+c.ins;return `<div class="card col">${meter('On-road price',lakh(c.price),c.price/tot)}${meter('Fuel, 5 years',lakh(c.fuel),c.fuel/tot)}${meter('Service, 5 years',inr(c.svc),c.svc/tot)}${meter('Insurance, 5 years',inr(c.ins),c.ins/tot)}<div class="kv" style="font-size:17px"><span>5-year total</span><b class="ac">${lakh(tot)}</b></div><span class="demo">Uses your fuel settings in Finance. Excludes resale value and loan interest.</span></div>`})()}`};
+const reply=txt=>{const p=S.profile,t=txt.toLowerCase();const m=t.match(/(\d+(?:\.\d+)?)\s*(l|lakh|lac|k)\b/);const n=t.replace(/,/g,'').match(/₹?\s*(\d{5,7})/);
+ if(m)p.budget=Math.round(parseFloat(m[1])*(m[2]==='k'?1000:100000));else if(n)p.budget=+n[1];
+ const sh=t.match(/(\d{3})\s*mm/);if(sh)p.seat=+sh[1];if(/short|5 ?ft|low seat/.test(t)&&!sh)p.seat=790;
+ if(/tour|highway|long/.test(t))p.use=/city|commut|daily/.test(t)?'mixed':'touring';else if(/city|commut|daily|office/.test(t))p.use='city';if(/track|sport|fast/.test(t))p.use='sport';if(/trail|off.?road|gravel/.test(t))p.use='trail';
+ if(/pillion|wife|partner|friend|passenger/.test(t))p.pillion=!/no pillion|solo/.test(t);if(/solo/.test(t))p.pillion=false;
+ const top=ranked().slice(0,3),f=top[0];
+ return {t:`Based on: ${lakh(p.budget)} budget, seat up to ${p.seat} mm, ${({city:'city riding',touring:'touring',sport:'spirited riding',mixed:'city plus highway',trail:'trail riding'})[p.use]}${p.pillion?', sometimes with a pillion':', solo'}.\n\n${f.b.n} fits best (${f.s}%): ${f.why.slice(0,2).join('; ')}.${f.off.length?`\nTrade-off: ${f.off[0]}.`:''}\n\nAlso worth a look: ${top[1].b.n} (${top[1].s}%) and ${top[2].b.n} (${top[2].s}%).`,bikes:top.map(x=>x.b.id)}};
+V.finder=()=>{const p=S.profile;return `<div class="side2"><div class="col"><div class="card col" id="thread" style="gap:12px">${S.chat.map(c=>`<div class="bubble ${c.me?'me':''}">${esc(c.t)}</div>${c.bikes?`<div class="g3">${c.bikes.map(id=>bikeCard(bk(id))).join('')}</div>`:''}`).join('')}</div>
+${chips('ask',['Daily commute under 2L, great mileage','Weekend touring, 3L, seat under 800 mm','Sporty bike for a solo rider, 3.5L'],'')}
+<form class="row" id="chatf"><input class="in" id="chatin" placeholder="Describe how you ride…" aria-label="Message" autocomplete="off"><button class="btn" aria-label="Send" style="width:56px;padding:0">${ic('send','#fff')}</button></form>
+<p class="demo">Demo assistant: answers come from transparent rules on this page, not a live AI model. Always take a test ride.</p></div>
+<div class="card col"><h2>Your riding profile</h2><div class="fld"><label for="pb">Budget</label><input type="range" id="pb" min="120000" max="400000" step="10000" value="${p.budget}"><b id="pbv">${lakh(p.budget)}</b></div>
+<div class="fld"><label for="ps">Max seat height</label><input type="range" id="ps" min="740" max="840" step="5" value="${p.seat}"><b id="psv">${p.seat} mm</b></div>
+<div class="fld"><label>Riding</label>${chips('use',['city','mixed','touring','sport','trail'],p.use)}</div>
+<button class="chk ${p.pillion?'on':''}" data-act="pillion"><span class="box">${p.pillion?ic('check','#fff',16):''}</span>Sometimes ride with a pillion</button>
+<button class="btn s" data-act="rerank">Update my matches</button></div></div>`};
+V.compare=()=>{const L=S.cmp.map(bk);const rows=[['On-road price',b=>b.price,-1,b=>lakh(b.price)],['Power',b=>b.hp,1,b=>b.hp+' hp'],['Torque',b=>b.nm,1,b=>b.nm+' Nm'],['Mileage',b=>b.kmpl,1,b=>b.kmpl+' km/l'],['Kerb weight',b=>b.kg,-1,b=>b.kg+' kg'],['Seat height',b=>b.seat,-1,b=>b.seat+' mm'],['Fuel tank',b=>b.tank,1,b=>b.tank+' L'],['5-year cost',b=>{const c=tco(b);return c.price+c.fuel+c.svc+c.ins},-1,b=>{const c=tco(b);return lakh(c.price+c.fuel+c.svc+c.ins)}],['Your match',b=>score(b).s,1,b=>score(b).s+'%']];
+const best=L.length?L.map(b=>({b,s:score(b).s})).sort((a,c)=>c.s-a.s)[0]:null;
+return `<div class="row" style="flex-wrap:wrap">${L.map(b=>`<span class="pill g" style="padding:8px 12px;font-size:13px">${esc(b.n)} <button data-act="rmcmp:${b.id}" aria-label="Remove ${esc(b.n)}" style="background:none;border:0;padding:0 0 0 6px;vertical-align:middle">${ic('x','#9AA1AB',14)}</button></span>`).join('')}
+${L.length<3?`<select class="in" id="addc" style="max-width:260px" aria-label="Add a bike"><option value="">Add a bike…</option>${B.filter(b=>!S.cmp.includes(b.id)).map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('')}</select>`:''}</div>
+${L.length<2?`<div class="note">${ic('compare','#4DA3FF')}<span>Add at least two bikes to compare.</span></div>`:`
+<div class="g${Math.min(L.length,3)}">${L.map(b=>bikeCard(b)).join('')}</div>
+<div class="tw"><table><thead><tr><th></th>${L.map(b=>`<th>${esc(b.n)}</th>`).join('')}</tr></thead><tbody>${rows.map(([k,f,dir,fmt])=>{const vals=L.map(f),bv=dir>0?Math.max(...vals):Math.min(...vals);return `<tr><td class="mu">${k}</td>${L.map((b,i)=>`<td class="${vals[i]===bv?'best':''}">${fmt(b)}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
+<div class="card col"><h2>Verdict for you</h2><p style="margin:0">${esc(best.b.n)} suits your profile best at ${best.s}%. ${esc(score(best.b).why.slice(0,2).join('. '))}.</p><span class="mu sm">Orange marks the better value on each row. Higher isn't always better for you: check the trade-offs.</span><button class="btn" style="align-self:flex-start" data-go="bike-${best.b.id}">View ${esc(best.b.n)}</button></div>`}`};
+V.finance=()=>{const t=S.ftab;let body='';
+ if(t==='EMI'){const e=S.emi,b=bk(e.bike),P=Math.max(0,b.price-e.down),M=emi(P,e.rate,e.ten),tot=M*e.ten,int=tot-P;let bal=P,r=e.rate/1200,sch=[];for(let i=0;i<6;i++){const ii=bal*r,pp=M-ii;bal-=pp;sch.push([i+1,pp,ii,bal])}
+  body=`<div class="side2"><div class="card col"><div class="fld"><label for="eb">Bike</label><select class="in" id="eb">${B.map(x=>`<option value="${x.id}" ${x.id===e.bike?'selected':''}>${esc(x.n)} · ${lakh(x.price)}</option>`).join('')}</select></div>
+  <div class="fld"><label for="ed">Down payment · <b id="edv">${inr(e.down)}</b></label><input type="range" id="ed" min="0" max="${b.price}" step="5000" value="${e.down}"></div>
+  <div class="fld"><label for="er">Interest rate · <b id="erv">${e.rate}% p.a.</b></label><input type="range" id="er" min="7" max="18" step="0.25" value="${e.rate}"></div>
+  <div class="fld"><label>Tenure</label>${seg('ten',['12','24','36','48','60'],String(e.ten))}</div></div>
+  <div class="col">${tile('Estimated monthly EMI',inr(M),{hl:1,s:`for ${e.ten} months at ${e.rate}%`})}<div class="card"><div class="kv"><span>Loan amount</span><b>${inr(P)}</b></div><div class="kv"><span>Total interest</span><b class="wac">${inr(int)}</b></div><div class="kv"><span>Total loan payable</span><b class="ac">${inr(tot)}</b></div><div class="bar" style="margin-top:10px;height:12px"><i style="width:${P/tot*100}%"></i></div><span class="mu sm">Principal vs interest</span></div>
+  <div class="note wa">${ic('alert','#FFB020')}<span>Estimate only, not a lender quote. Your rate depends on your credit profile.</span></div></div></div>
+  <div class="tw"><table><thead><tr><th>Month</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>${sch.map(r=>`<tr><td>${r[0]}</td><td>${inr(r[1])}</td><td>${inr(r[2])}</td><td>${inr(Math.max(0,r[3]))}</td></tr>`).join('')}</tbody></table></div>`}
+ else if(t==='Fuel'){const f=S.fuel,L=(S.cmp.length?S.cmp:['trail','heritage']).map(bk),mx=Math.max(...L.map(fuelMo));
+  body=`<div class="side2"><div class="card col"><div class="g2"><div class="fld"><label for="fd">Daily distance (km)</label><input class="in" type="number" id="fd" value="${f.daily}" min="1"></div><div class="fld"><label for="fy">Riding days / month</label><input class="in" type="number" id="fy" value="${f.days}" min="1" max="31"></div></div><div class="fld"><label for="fp">Petrol price (₹ per litre)</label><input class="in" type="number" step="0.1" id="fp" value="${f.price}"></div></div>
+  <div class="col">${L.map(b=>tile(esc(b.n)+' · monthly fuel',inr(fuelMo(b)),{s:`${inr(fuelMo(b)*12)} a year at ${b.kmpl} km/l`})).join('')}</div></div>
+  <div class="card col"><h2>Monthly fuel by bike</h2>${L.map(b=>`<div class="hbar"><span>${esc(b.n)}</span><div class="bar"><i style="width:${fuelMo(b)/mx*100}%"></i></div><b>${inr(fuelMo(b))}</b></div>`).join('')}<span class="demo">Uses claimed mileage. Real mileage varies with traffic, load and riding style.</span></div>`}
+ else{const L=(S.cmp.length?S.cmp:['trail','heritage']).map(bk),C=L.map(b=>({b,c:tco(b)})),mx=Math.max(...C.map(x=>x.c.price+x.c.fuel+x.c.svc+x.c.ins));
+  body=`<div class="g${Math.min(L.length,3)}">${C.map(x=>tile(esc(x.b.n),lakh(x.c.price+x.c.fuel+x.c.svc+x.c.ins),{s:'5-year cost'})).join('')}</div><div class="card col"><h2>What makes up the cost</h2>${C.map(x=>{const t=x.c.price+x.c.fuel+x.c.svc+x.c.ins;return `<div class="col" style="gap:6px"><div class="sec"><b>${esc(x.b.n)}</b><span>${lakh(t)}</span></div><div style="display:flex;height:14px;border-radius:7px;overflow:hidden;width:${t/mx*100}%"><i style="flex:${x.c.price};background:#FF5A1F"></i><i style="flex:${x.c.fuel};background:#FFB020"></i><i style="flex:${x.c.svc};background:#4DA3FF"></i><i style="flex:${x.c.ins};background:#2BD576"></i></div></div>`}).join('')}
+  <div class="row sm" style="flex-wrap:wrap"><span class="ac">■ Price</span><span class="wac">■ Fuel</span><span style="color:var(--in)">■ Service</span><span class="okc">■ Insurance</span></div><span class="demo">Bikes come from your comparison. Excludes resale value and loan interest.</span></div>`}
+ return seg('ftab',['EMI','Fuel','5-year cost'],t)+body};
+const COLS=[['Matte black','#1C1F24',0,1],['Electric blue','#2F5BFF',190,1.2],['Racing green','#1E9E57',95,1.1],['Sunburst yellow','#E8B500',28,1.3],['Stealth grey','#8A9099',0,0]];
+const PARTS=[{id:'guard',t:'Crash guard',p:3400,ok:1,s:'Verified fit'},{id:'bag',t:'Tank bag 12 L',p:2900,ok:1,s:'Universal magnetic'},{id:'seat',t:'Comfort seat',p:5200,ok:1,s:'Verified fit'},{id:'rim',t:'Rim tape',p:1200,ok:1,s:'All variants'},{id:'fog',t:'LED fog lamps',p:4600,ok:0,s:'Needs a wiring check at the dealer'}];
+V.studio=()=>{const s=S.studio,b=bk(s.bike),c=COLS[s.col],fin={Gloss:0,Matte:4500,Satin:3000}[s.fin],parts=PARTS.filter(p=>s.parts.includes(p.id)),tot=fin+(s.col?2200:0)+parts.reduce((a,p)=>a+p.p,0)+(parts.length?1800:0);
+return `${seg('sbike',['Apex RR 400','Trailmaster 450'],b.n)}<div class="side2"><div class="col"><div style="position:relative;border-radius:20px;overflow:hidden"><img id="simg" src="${b.img}.jpg" alt="${esc(b.n)} preview" style="width:100%;aspect-ratio:16/10;object-fit:cover;filter:hue-rotate(${c[2]}deg) saturate(${c[3]}) ${s.fin==='Gloss'?'contrast(1.1) brightness(1.05)':s.fin==='Satin'?'brightness(.97)':'contrast(.95)'};transition:filter .4s"><span class="pill g" style="position:absolute;left:14px;top:14px">Simulation preview</span></div>
+<div class="fld"><label>Paint · ${c[0]}</label><div class="row">${COLS.map((x,i)=>`<button class="sw ${i===s.col?'on':''}" data-act="col:${i}" aria-label="${x[0]}"><i style="background:${x[1]}"></i></button>`).join('')}</div></div>
+<div class="fld"><label>Finish</label>${seg('fin',['Gloss','Matte','Satin'],s.fin)}</div></div>
+<div class="card col"><h2>Accessories</h2>${PARTS.map(p=>`<button class="chk ${s.parts.includes(p.id)?'on':''}" data-act="part:${p.id}"><span class="box">${s.parts.includes(p.id)?ic('check','#fff',16):''}</span><span style="flex:1"><b>${p.t}</b><br><span class="sm ${p.ok?'okc':'wac'}">${p.s}</span></span><b>${inr(p.p)}</b></button>`).join('')}
+<div class="kv"><span>Paint & finish</span><b>${inr(fin+(s.col?2200:0))}</b></div><div class="kv"><span>Fitting (estimate)</span><b>${inr(parts.length?1800:0)}</b></div><div class="kv" style="font-size:18px"><span>Estimated total</span><b class="ac">${inr(tot)}</b></div>
+${parts.some(p=>!p.ok)?`<div class="note wa">${ic('alert','#FFB020')}<span>One part needs a check before fitting. Check local lighting rules for fog lamps.</span></div>`:`<div class="note ok">${ic('shield','#2BD576')}<span>All parts are verified for ${esc(b.n)}. No warranty impact.</span></div>`}
+<button class="btn" data-act="savebuild">Save build</button></div></div>`};
+V.garage=()=>{const g=S.g,left=g.next-g.odo,e=econ(),last=e[e.length-1]||0;return `<div class="side2"><div class="hero" style="background-image:url(adv.jpg);min-height:280px"><span class="pill" style="background:var(--ac);color:#fff;align-self:flex-start">Primary</span><h2>Trailmaster 450</h2><span class="sm">"Grey Ghost" · ${g.odo.toLocaleString('en-IN')} km · since Aug 2026</span></div>
+<div class="card col"><h2>Maintenance health</h2>${meter('Next service',left>0?left+' km left':'Due now',Math.min(1,1-left/5000),left<600?'var(--wa)':'var(--ok)',`Due at ${g.next.toLocaleString('en-IN')} km`)}${meter('Avg fuel economy',avgE().toFixed(1)+' km/l',avgE()/40,'var(--ok)',`Last fill: ${last.toFixed(1)} km/l`)}</div></div>
+<div class="sec"><h2>My bikes</h2><button class="lk" data-go="addbike">+ Add motorcycle</button></div><div class="lst">${li({img:'adv',t:'Trailmaster 450 · Grey Ghost',s:g.odo.toLocaleString('en-IN')+' km · primary',go:'bike-trail'})}${S.myb.map(m=>li({img:bk(m.id).img,t:esc(bk(m.id).n)+(m.nick?' · '+esc(m.nick):''),s:m.odo.toLocaleString('en-IN')+' km',go:'bike-'+m.id})).join('')}</div>
+<div class="g2" style="align-items:start"><div class="col"><div class="sec"><h2>Upcoming</h2></div><div class="lst">${g.tasks.length?g.tasks.map(t=>li({ic:t.lvl==='dg'?'alert':'wrench',c:t.lvl==='dg'?'#FF4D5E':t.lvl==='wa'?'#FFB020':'#FF5A1F',bg:t.lvl==='dg'?'#3A1418':t.lvl==='wa'?'#3A2C12':'',t:t.t,s:t.due,tg:`<button class="btn s" style="min-height:40px;padding:0 12px;font-size:13px" data-act="done:${t.id}">Mark done</button>`})).join(''):`<div class="li"><span class="mu">All caught up.</span></div>`}</div>
+<div class="sec"><h2>Completed</h2><button class="lk" data-go="service">+ Add record</button></div><div class="lst">${g.done.map(d=>li({ic:'check',c:'#2BD576',bg:'#123524',t:d.t,s:d.d,r:inr(d.c)})).join('')}</div></div>
+<div class="col"><div class="sec"><h2>Documents</h2><span class="row"><span class="pill ok">${ic('lock','#2BD576',12)} Private</span><button class="lk" data-go="adddoc">+ Add</button></span></div><div class="lst">${g.docs.map(d=>{const n=daysTo(d.exp);return li({ic:'doc',t:d.t,s:d.exp?`Expires ${new Date(d.exp+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}`:'No expiry',tg:n===null?'':`<span class="pill ${n<0?'dg':n<90?'wa':'ok'}">${n<0?'Expired':n+' days'}</span>`})}).join('')}</div>
+<div class="sec"><h2>Fuel log</h2></div><form class="card col" id="fillf"><div class="g3"><div class="fld"><label for="fo">Odometer</label><input class="in" type="number" id="fo" value="${g.odo}"></div><div class="fld"><label for="fl">Litres</label><input class="in" type="number" step="0.1" id="fl" value="8.6"></div><div class="fld"><label for="fpr">₹ per L</label><input class="in" type="number" step="0.1" id="fpr" value="102.6"></div></div><button class="btn">Log full-tank fill</button></form>
+<div class="lst">${g.fills.slice().reverse().slice(0,4).map((f,i,a)=>{const prev=g.fills[g.fills.length-2-i];return li({ic:'fuel',t:`${f.d} · ${f.odo.toLocaleString('en-IN')} km`,s:`${f.l} L${prev?` · ${((f.odo-prev.odo)/f.l).toFixed(1)} km/l`:''}`,r:inr(f.l*f.p)})}).join('')}</div></div></div>`};
+V.ride=()=>{const r=S.ride,e=avgE()||28,L=r.dist/e,ck=['Tyre pressure & tread','Brakes','Lights & indicators','Chain slack & lube','Fuel level','Licence, documents, helmet'],n=r.checks.filter(Boolean).length,h=r.dist/r.speed;
+return `<div class="side2"><div class="hero" style="background-image:url(ride.jpg);min-height:320px"><span class="pill" style="background:var(--ac);color:#fff;align-self:flex-start">Planned</span><h2>${esc(r.from)} → ${esc(r.to)}</h2><span class="sm">${r.dist} km · about ${Math.floor(h)} h ${Math.round(h%1*60)} min riding</span></div>
+<form class="card col" id="tripf"><h2>Plan a trip</h2><div class="g2"><div class="fld"><label for="rf">Start</label><input class="in" id="rf" value="${esc(r.from)}"></div><div class="fld"><label for="rt">Destination</label><input class="in" id="rt" value="${esc(r.to)}"></div></div><div class="g2"><div class="fld"><label for="rd">Distance (km)</label><input class="in" type="number" id="rd" value="${r.dist}" min="1"></div><div class="fld"><label for="rs">Avg speed (km/h)</label><input class="in" type="number" id="rs" value="${r.speed}" min="10"></div></div><button class="btn s">Update trip</button></form></div>
+<div class="g4">${tile('Distance',r.dist+' km',{ic:'route'})}${tile('Ride time',`${Math.floor(h)}h ${Math.round(h%1*60)}m`,{ic:'gauge'})}${tile('Fuel needed',L.toFixed(1)+' L',{ic:'fuel',s:`at your ${e.toFixed(1)} km/l`})}${tile('Fuel cost',inr(L*S.fuel.price),{ic:'rupee'})}</div>
+<div class="g2" style="align-items:start"><div class="card col"><div class="sec"><h2>Pre-ride check</h2><span class="pill ${n===6?'ok':'wa'}">${n} of 6 done</span></div><div class="steps">${ck.map((_,i)=>`<i class="${r.checks[i]?'on':''}"></i>`).join('')}</div>${ck.map((c,i)=>`<button class="chk ${r.checks[i]?'on':''}" data-act="ck:${i}"><span class="box">${r.checks[i]?ic('check','#fff',16):''}</span>${c}</button>`).join('')}
+<button class="btn" data-act="startride" ${n<6?'disabled':''}>${n<6?'Finish checks to start':'Start ride'}</button><span class="mu sm">Please don't use the app while riding.</span></div>
+<div class="col"><div class="sec"><h2>Trip history</h2></div><div class="lst">${S.trips.slice(0,5).map((x,i)=>li({img:x.img,t:esc(x.t),s:`${esc(x.d)} · ${x.km} km`,go:'trip-'+i})).join('')}</div>
+<button class="note dg" data-go="emergency" style="text-align:left;color:inherit;font:inherit;cursor:pointer">${ic('alert','#FF4D5E')}<span>Emergency & breakdown help. In an emergency, call 112 first.</span></button></div></div>`};
+const postCard=p=>{const lk=S.liked.includes(p.id);return `<article class="card col post"><div class="row"><span class="av mini" style="background:var(--rs);color:var(--tx)">${esc(p.n[0])}</span><span style="flex:1"><b>${esc(p.n)}</b><br><span class="mu sm">${esc(p.m)}</span></span><span class="pill">${esc(p.tg)}</span></div><p style="margin:0">${esc(p.t)}</p>${p.img?`<img class="img" src="${p.img}.jpg" alt="">`:''}<div class="row"><button class="btn s" style="min-height:40px;padding:0 14px" data-act="like:${p.id}">${ic('heart',lk?'#FF5A1F':'#9AA1AB',18)}${p.l+(lk?1:0)}</button><span class="mu sm">Community tips are personal experience, not verified advice.</span></div></article>`};
+V.community=()=>`<div class="side2"><div class="col"><form class="card col" id="postf"><textarea class="in" id="pt" placeholder="Share a trip, tip or question…" aria-label="New post"></textarea><div class="row"><select class="in" id="ptg" style="max-width:180px" aria-label="Post type"><option>Trip</option><option>Tip</option><option>Question</option></select><span style="flex:1"></span><button class="btn">Post</button></div></form>${S.posts.map(postCard).join('')}</div>
+<div class="col"><div class="sec"><h2>Your groups</h2></div><div class="lst">${GROUPS.map((g,i)=>li({img:g[0],t:g[1],s:g[2],go:'group-'+i,tg:S.joined.includes(i)?'<span class="pill ok">Joined</span>':''})).join('')}</div><div class="note">${ic('shield','#4DA3FF')}<span>Posts showing stunts or illegal modifications are removed.</span></div><p class="demo">Sample community posts.</p></div></div>`;
+V.profile=()=>{const p=S.profile;return `<div class="side2"><div class="card col" style="align-items:center;text-align:center"><span class="av" style="width:88px;height:88px;font-size:32px">AK</span><h2>${esc(p.name)}</h2><span class="mu">${esc(p.city)} · ${esc(p.exp)} rider</span><div class="g3" style="width:100%">${tile('Bikes','2')}${tile('Trips','23')}${tile('Saved',S.saved.length)}</div></div>
+<div class="col"><div class="card col"><h2>Riding preferences</h2><div class="kv"><span>Budget</span><b>${lakh(p.budget)}</b></div><div class="kv"><span>Max seat height</span><b>${p.seat} mm</b></div><div class="kv"><span>Riding</span><b>${p.use}</b></div><div class="kv"><span>Pillion</span><b>${p.pillion?'Sometimes':'Solo'}</b></div><button class="btn s" data-go="finder">Edit in AI Finder</button></div>
+<div class="lst">${li({ic:'user',t:'Edit profile',go:'editprofile'})}${li({ic:'heart',t:'Saved bikes',s:S.saved.map(id=>bk(id).n).join(', ')||'None yet',go:'discover'})}${li({ic:'palette',t:'Saved builds',s:S.builds.length?S.builds.length+' saved':'None yet',go:'studio'})}${li({ic:'star',t:'MotoGPT Pro',s:S.pro?'Trial active':'Unlock deeper AI guidance',go:'pro'})}${li({ic:'gauge',t:'Settings',go:'settings'})}${li({ic:'chat',t:'Help & support',go:'help'})}${li({ic:'bell',t:'Notifications',go:'notifications'})}${li({ic:'lock',t:'Reset demo data',s:'Clears what you changed in this browser',act:'reset'})}${li({ic:'logout',c:'#FF4D5E',bg:'#3A1418',t:'Sign out',act:'signout'})}</div></div></div>`};
+V.notifications=()=>`<div class="lst">${S.notif.map((n,i)=>li({ic:n.r?'check':'bell',c:n.r?'#9AA1AB':'#FF5A1F',t:n.t,s:n.s,act:'notif:'+i,tg:n.r?'':'<span class="pill">New</span>'})).join('')}</div><button class="btn s" data-act="readall" style="align-self:flex-start">Mark all as read</button>`;
+const OB=()=>{const o=S.ob,st=o.step;const left=`<div class="hero" style="background-image:url(ride.jpg);min-height:${document.documentElement.classList.contains('m')?260:'calc(100vh - 64px)'}px"><button class="logo" data-act="noop" style="color:#fff"><b>M</b>MotoGPT</button><h2 style="font-size:clamp(30px,4vw,48px)">Your personal motorcycle intelligence</h2><p style="margin:0;max-width:460px">Choose the right bike, understand the real cost and manage ownership in one app.</p></div>`;
+ let r='';
+ if(st===-1)r=`<div class="col" style="gap:16px;justify-content:center"><h1 style="font-size:32px">Find the right bike. Own it with less guesswork.</h1><p class="mu" style="margin:0">Personal matches with reasons, real ownership costs, a digital garage and ride tools in one place.</p><div class="steps"><i class="on"></i><i></i><i></i></div><button class="btn w" data-act="ob:6">Create account</button><button class="btn s w" data-act="ob:0">I already have an account</button></div>`;
+ else if(st===6)r=`<div class="col" style="gap:14px;justify-content:center"><button class="lk" data-act="ob:-1" style="align-self:flex-start">← Back</button><h1 style="font-size:30px">Create your account</h1><p class="mu" style="margin:0">Takes under a minute.</p><form class="col" id="suf"><div class="fld"><label for="sn">Full name</label><input class="in" id="sn" value="${esc(S.profile.name)}" autocomplete="name"></div><div class="fld"><label for="sp">Phone number</label><input class="in" id="sp" inputmode="tel" value="${esc(o.phone||'+91 98765 43210')}"></div><div class="fld"><label for="sc">City</label><input class="in" id="sc" value="${esc(S.profile.city)}"></div><button type="button" class="chk ${o.terms?'on':''}" data-act="terms"><span class="box">${o.terms?ic('check','#fff',16):''}</span>I agree to the Terms and Privacy Policy</button><button class="btn w" ${o.terms?'':'disabled'}>Create account</button></form><button class="lk" data-act="ob:0">Already have an account? Sign in</button><p class="demo">Demo: no account is created and nothing is sent.</p></div>`;
+ else if(st===0)r=`<div class="col" style="gap:16px;justify-content:center"><h1 style="font-size:30px">Sign in</h1><p class="mu" style="margin:0">Use your phone number. We'll send a one-time code.</p><form class="col" id="phf"><div class="fld"><label for="ph">Phone number</label><input class="in" id="ph" inputmode="tel" value="${esc(o.phone||'+91 98765 43210')}"></div><button class="btn w">Send code</button></form><button class="lk" data-act="ob:6">New here? Create an account</button><p class="demo">Demo: no code is sent. Any 6 digits work.</p></div>`;
+ else if(st===1)r=`<div class="col" style="gap:16px;justify-content:center"><h1 style="font-size:30px">Enter the 6-digit code</h1><p class="mu" style="margin:0">Sent to ${esc(o.phone)}</p><form class="col" id="otpf"><div class="otp">${[0,1,2,3,4,5].map(i=>`<input class="in" maxlength="1" inputmode="numeric" id="o${i}" aria-label="Digit ${i+1}">`).join('')}</div><button class="btn w">Verify</button></form><button class="lk" data-act="ob:${o.from===6?6:0}">Change number</button></div>`;
+ else{const q=[['How will you ride most?','use',[['city','Daily commute'],['mixed','City + highway'],['touring','Touring'],['sport','Spirited riding'],['trail','Trails']]],['Your budget (on-road)?','budget',[[150000,'Under ₹1.5L'],[250000,'₹1.5–2.5L'],[350000,'₹2.5–3.5L'],[400000,'₹3.5L+']]],['Max seat height?','seat',[[760,'Under 760 mm'],[800,'Up to 800 mm'],[840,'Any height']]],['Riding experience?','exp',[['Beginner','Beginner'],['Intermediate','Intermediate'],['Expert','Expert']]]][st-2];
+  r=`<div class="col" style="gap:16px;justify-content:center"><div class="steps">${[0,1,2,3].map(i=>`<i class="${i<=st-2?'on':''}"></i>`).join('')}</div><span class="mu sm">Step ${st-1} of 4</span><h1 style="font-size:30px">${q[0]}</h1><div class="col">${q[2].map(([v,l])=>`<button class="chk ${S.profile[q[1]]==v?'on':''}" data-act="obset:${q[1]}:${v}" style="border:1px solid var(--ln);border-radius:14px;padding:12px 14px;background:var(--sf)"><span class="box">${S.profile[q[1]]==v?ic('check','#fff',16):''}</span>${l}</button>`).join('')}</div><div class="row"><button class="btn s" data-act="ob:${st-1}" style="flex:1">Back</button><button class="btn" data-act="${st===5?'obdone':'ob:'+(st+1)}" style="flex:1">${st===5?'Show my matches':'Continue'}</button></div></div>`}
+ return `<div class="ob">${left}${r}</div>`};
+
+const DEALERS=[['Velocity Motors, Gandhipuram','3.2 km · open till 8 PM'],['Ridge Riders, Avinashi Road','6.8 km · open till 7 PM'],['Southern Moto, Peelamedu','8.1 km · open till 7.30 PM']];
+const GROUPS=[['adv','Trailmaster 450 Owners','12.4k members'],['ride','Western Ghats Riders','9.8k members'],['cru','Heritage 350 Club','28.1k members']];
+const fmtH=h=>`${Math.floor(h)}h ${Math.round(h%1*60)}m`;
+V.book=id=>{const b=bk(id),k=S.bk;return `<div class="side2"><div class="col">${li({img:b.img,t:esc(b.n),s:'On-road '+inr(b.price)})}<div class="sec"><h2>Choose a dealer</h2></div><div class="lst">${DEALERS.map((d,i)=>`<button class="chk ${k.dealer===i?'on':''}" data-act="bdeal:${i}" style="border-bottom:1px solid var(--ln)"><span class="box">${k.dealer===i?ic('check','#fff',16):''}</span><span><b>${d[0]}</b><br><span class="mu sm">${d[1]}</span></span></button>`).join('')}</div></div>
+<div class="card col"><h2>Pick a slot</h2><span class="mu sm">Day</span>${chips('bday',['Sat 26','Sun 27','Mon 28','Tue 29'],k.day)}<span class="mu sm">Time</span>${chips('btime',['10 AM','11.30 AM','2 PM','4.30 PM'],k.time)}<div class="note">${ic('shield','#4DA3FF')}<span>Carry a valid two-wheeler licence and your helmet.</span></div><button class="btn w" data-act="bconfirm:${b.id}">Confirm booking</button><span class="demo">Demo: no booking is sent to a dealer.</span></div></div>`};
+V.booked=()=>{const x=S.booked;if(!x)return `<p class="mu">No booking yet.</p><button class="btn" data-go="discover">Browse bikes</button>`;const b=bk(x.id);return `<div class="card col" style="align-items:center;text-align:center;max-width:560px;margin:0 auto;width:100%"><span class="sq" style="width:96px;height:96px;border-radius:48px;background:#123524">${ic('check','#2BD576',44)}</span><h2>Test ride booked</h2><p class="mu" style="margin:0">${esc(x.dealer)} will call to confirm.</p><div style="width:100%;text-align:left"><div class="kv"><span>Bike</span><b>${esc(b.n)}</b></div><div class="kv"><span>Dealer</span><b>${esc(x.dealer)}</b></div><div class="kv"><span>When</span><b>${esc(x.when)}</b></div><div class="kv"><span>Booking ID</span><b>MG-48213</b></div></div><div class="row" style="width:100%"><button class="btn s" style="flex:1" data-go="bike-${b.id}">View bike</button><button class="btn" style="flex:1" data-go="home">Back to home</button></div><span class="demo">Demo booking. Nothing was sent.</span></div>`};
+V.pro=()=>`<div class="side2"><div class="hero" style="background-image:url(sport.jpg);min-height:320px"><span class="pill" style="background:var(--ac);color:#fff;align-self:flex-start">PRO</span><h2>Ride smarter with Pro</h2><span class="sm">Deeper AI guidance and ownership analytics.</span></div><div class="card col">${['Unlimited AI Finder chats','5-year cost reports and exports','Unlimited bikes in your garage','Priority price-drop alerts'].map(t=>`<div class="row">${ic('check','#2BD576',18)}${t}</div>`).join('')}${seg('plan',['Monthly','Yearly'],S.plan)}<div class="tile" style="background:var(--as);border-color:var(--ac)"><span class="mu sm">${S.plan} plan</span><span class="v">${S.plan==='Yearly'?'₹1,299 / year':'₹149 / month'}</span>${S.plan==='Yearly'?'<span class="sm okc">Save 27% vs monthly</span>':''}</div><button class="btn" data-act="trial">${S.pro?'Cancel trial':'Start 7-day free trial'}</button>${S.pro?'<div class="note ok">'+ic('check','#2BD576')+'<span>Your Pro trial is active (demo).</span></div>':''}<span class="mu sm">Safety info and recall notices stay free for everyone. Demo: no payment is taken.</span></div></div>`;
+V.settings=()=>{const T=(k,t,s)=>`<button class="chk ${S.set[k]?'on':''}" data-act="set:${k}" style="border-bottom:1px solid var(--ln)"><span style="flex:1"><b>${t}</b>${s?'<br><span class="mu sm">'+s+'</span>':''}</span><span style="width:46px;height:28px;border-radius:14px;background:${S.set[k]?'var(--ac)':'var(--ln)'};display:flex;align-items:center;padding:3px;justify-content:${S.set[k]?'flex-end':'flex-start'}"><i style="width:22px;height:22px;border-radius:11px;background:#fff;display:block"></i></span></button>`;return `<div class="g2" style="align-items:start"><div class="col"><div class="sec"><h2>Notifications</h2></div><div class="lst">${T('svc','Service reminders','Before a service is due')}${T('recall','Recalls and safety notices','Always recommended')}${T('price','Price drops','For bikes you saved')}${T('community','Community replies')}</div></div><div class="col"><div class="sec"><h2>App</h2></div><div class="lst">${T('ridemode','Ride mode','Limits taps while the bike is moving')}${T('share','Share live location on rides','With your emergency contact')}</div><span class="mu sm">Distance units</span>${seg('units',['km','miles'],S.units)}<button class="btn s" data-act="reset">Reset demo data</button></div></div>`};
+V.editprofile=()=>`<form class="card col" id="epf" style="max-width:640px;width:100%"><div class="row"><span class="av" style="width:72px;height:72px;font-size:26px">AK</span><span class="mu sm">Photo upload isn't part of this demo.</span></div><div class="fld"><label for="en">Full name</label><input class="in" id="en" value="${esc(S.profile.name)}"></div><div class="fld"><label for="ec">City</label><input class="in" id="ec" value="${esc(S.profile.city)}"></div><div class="fld"><label>Riding experience</label>${seg('exp',['Beginner','Intermediate','Expert'],S.profile.exp)}</div><div class="row"><button type="button" class="btn s" data-act="back" style="flex:1">Cancel</button><button class="btn" style="flex:1">Save changes</button></div></form>`;
+V.help=()=>`<div class="col" style="max-width:760px;width:100%">${[['How does the AI Finder pick bikes?','It scores each bike against your budget, seat height, riding style and pillion needs, then lists the reasons and trade-offs. In this demo it uses transparent rules, not a live AI model.'],['Are prices accurate?','Prices are sample on-road figures for Coimbatore. Always confirm with a dealer.'],['How is fuel economy worked out?','From full-tank fills: distance since the last fill divided by litres filled.'],['Are my documents private?','In the real app they are encrypted and visible only to you. This demo keeps everything in your own browser.'],['How do I reset this demo?','Profile → Settings → Reset demo data.']].map(([q,a])=>`<details class="card"><summary style="font-weight:700;cursor:pointer;min-height:28px">${q}</summary><p class="mu" style="margin:10px 0 0">${a}</p></details>`).join('')}<div class="card col"><h2>Contact support</h2><span>Email: help@motogpt.app (sample address)</span><span class="mu sm">Support chat isn't part of this demo.</span></div></div>`;
+V.trip=i=>{const x=S.trips[+i]||S.trips[0],L=x.km/(avgE()||28),ix=S.trips.indexOf(x);return `<div class="side2"><img src="${x.img}.jpg" alt="" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:20px"><div class="col"><h1 style="font-size:28px">${esc(x.t)}</h1><span class="mu">${esc(x.d)}</span><div class="g2">${tile('Distance',x.km+' km',{ic:'route'})}${tile('Riding time',fmtH(x.h),{ic:'gauge'})}${tile('Avg speed',Math.round(x.km/x.h)+' km/h',{ic:'trend'})}${tile('Fuel used',L.toFixed(1)+' L',{ic:'fuel',s:inr(L*S.fuel.price)})}</div>${x.note?`<div class="card"><span class="mu sm">Notes</span><p style="margin:6px 0 0">${esc(x.note)}</p></div>`:''}<button class="btn" data-act="shtrip:${ix}">Share to community</button><button class="btn s" data-go="ride">Plan another ride</button></div></div>`};
+V.ridelive=()=>{const r=S.ride;return `<div class="card col" style="max-width:640px;width:100%;margin:0 auto;align-items:center;text-align:center"><span class="pill ok">Ride in progress</span><h2>${esc(r.from)} → ${esc(r.to)}</h2><span class="v" style="font:800 44px Manrope,system-ui,sans-serif" id="clock">00:00</span><span class="mu">Planned ${r.dist} km · about ${fmtH(r.dist/r.speed)}</span><div class="note wa" style="text-align:left">${ic('alert','#FFB020')}<span>Ride mode is on. Keep your phone away while riding; come back when you stop.</span></div><button class="btn w" data-act="endride">End ride and save</button><button class="btn s w" data-go="emergency">Emergency help</button><span class="demo">Demo: the trip is saved with your planned distance.</span></div>`};
+V.emergency=()=>`<div class="note dg" style="font-size:15px">${ic('alert','#FF4D5E')}<span>In an emergency, call 112 first. Pull over somewhere safe before using your phone.</span></div><div class="g2" style="align-items:start"><div class="lst">${[['Emergency services','112'],['Ambulance','108'],['Roadside assistance (from your insurer)','Number on your policy'],['Emergency contact','Add in a future version']].map(([t,n])=>`<div class="li"><span class="sq" style="background:#3A1418">${ic('alert','#FF4D5E')}</span><span style="flex:1"><span class="t">${t}</span><br><span class="mu sm">${n}</span></span>${/^\d+$/.test(n)?`<a class="btn" style="min-height:40px;text-decoration:none" href="tel:${n}">Call ${n}</a>`:''}</div>`).join('')}</div><div class="card col"><h2>Be prepared</h2>${['Keep your licence, RC and insurance on you','Know the nearest fuel stop before ghat roads','Share your route with someone before long rides','Carry a basic tool kit and puncture kit'].map(t=>`<div class="row sm">${ic('check','#2BD576',18)}${t}</div>`).join('')}</div></div>`;
+V.group=i=>{const g=GROUPS[+i]||GROUPS[0],j=S.joined.includes(+i);return `<div class="hero" style="background-image:url(${g[0]}.jpg);min-height:220px"><h2>${g[1]}</h2><span class="sm">${g[2]}</span><button class="btn ${j?'s':''}" style="align-self:flex-start;min-height:44px" data-act="join:${+i}">${j?'Leave group':'Join group'}</button></div><div class="col">${S.posts.slice(0,3).map(postCard).join('')}</div><p class="demo">Sample posts.</p>`};
+V.adddoc=()=>`<form class="card col" id="adf" style="max-width:640px;width:100%"><div class="fld"><label for="adt">Document type</label><select class="in" id="adt">${['Pollution certificate','Insurance policy','Registration certificate','Service invoice','Extended warranty','Other'].map(o=>`<option>${o}</option>`).join('')}</select></div><div class="fld"><label for="ade">Expiry date (optional)</label><input class="in" type="date" id="ade"></div><span class="mu sm">File upload isn't part of this demo; the document entry and its expiry reminder are saved.</span><div class="row"><button type="button" class="btn s" data-act="back" style="flex:1">Cancel</button><button class="btn" style="flex:1">Save document</button></div></form>`;
+V.addbike=()=>`<form class="card col" id="abf" style="max-width:640px;width:100%"><div class="fld"><label for="abm">Model</label><select class="in" id="abm">${B.map(b=>`<option value="${b.id}">${esc(b.n)}</option>`).join('')}</select></div><div class="fld"><label for="abn">Nickname (optional)</label><input class="in" id="abn" placeholder="e.g. Weekend bike"></div><div class="fld"><label for="abo">Odometer (km)</label><input class="in" type="number" id="abo" value="0" min="0"></div><div class="note">${ic('lock','#4DA3FF')}<span>Registration number is optional and never shared.</span></div><div class="row"><button type="button" class="btn s" data-act="back" style="flex:1">Cancel</button><button class="btn" style="flex:1">Add motorcycle</button></div></form>`;
+V.service=()=>`<form class="card col" id="svf" style="max-width:640px;width:100%"><div class="fld"><label for="svt">Work done</label><select class="in" id="svt">${['Periodic service','Chain clean & lube','Brake pad check','Tyre replacement','Other repair'].map(o=>`<option>${o}</option>`).join('')}</select></div><div class="g2"><div class="fld"><label for="svo">Odometer (km)</label><input class="in" type="number" id="svo" value="${S.g.odo}"></div><div class="fld"><label for="svc">Cost (₹)</label><input class="in" type="number" id="svc" value="2800" min="0"></div></div><div class="row"><button type="button" class="btn s" data-act="back" style="flex:1">Cancel</button><button class="btn" style="flex:1">Save record</button></div></form>`;
+
+const TITLES={book:'Book a test ride',booked:'Booking confirmed',pro:'MotoGPT Pro',settings:'Settings',editprofile:'Edit profile',help:'Help & support',trip:'Trip details',ridelive:'Ride',emergency:'Emergency & breakdown',group:'Group',adddoc:'Add document',addbike:'Add motorcycle',service:'Add service record',home:'Good morning, Arjun',discover:'Discover',finder:'AI Bike Finder',compare:'Compare',finance:'Finance',studio:'Customisation Studio',garage:'My Garage',ride:'Ride',community:'Rider community',profile:'Profile',notifications:'Notifications',bike:'Bike details'};
+const NAV=[['home','Home','home'],['discover','Discover','compass'],['finder','AI Finder','sparkle'],['compare','Compare','compare'],['finance','Finance','rupee'],['studio','Customise','palette'],['garage','Garage','wrench'],['ride','Ride','route'],['community','Community','chat'],['profile','Profile','user']];
+const TABS=[['home','Home','home'],['discover','Discover','compass'],['garage','Garage','wrench'],['ride','Ride','route'],['profile','Profile','user']];
+let route='home',hist=[];
+const root=document.documentElement;
+const layout=()=>root.classList.toggle('m',root.classList.contains('phone')||innerWidth<900);
+const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.remove(),300)},1600)};
+const render=()=>{layout();const [base,arg]=route.split(/-(.+)/);const app=document.getElementById('app'),view=document.getElementById('view');
+ if(!S.signed){app.style.display='none';let ob=document.getElementById('ob');if(!ob){ob=document.createElement('div');ob.id='ob';document.body.prepend(ob)}ob.innerHTML=OB();return}
+ app.style.display='';document.getElementById('ob')?.remove();
+ const act=({bike:'discover',book:'discover',booked:'discover',trip:'ride',ridelive:'ride',emergency:'ride',group:'community',adddoc:'garage',addbike:'garage',service:'garage',settings:'profile',editprofile:'profile',help:'profile',pro:'profile'})[base]||base;
+ document.getElementById('side').innerHTML=`<button class="logo" data-go="home"><b>M</b>MotoGPT</button>${NAV.map(([r,l,i])=>`<button class="nv ${r===act?'on':''}" data-go="${r}">${ic(i,r===act?'#FF5A1F':'#9AA1AB')}${l}</button>`).join('')}<button class="pro" data-go="pro"><b>MotoGPT Pro</b><span>Deeper AI guidance and ownership analytics.</span></button>`;
+ document.getElementById('tabs').innerHTML=TABS.map(([r,l,i])=>`<button class="${r===act?'on':''}" data-go="${r}">${ic(i,r===act?'#FF5A1F':'#9AA1AB',22)}${l}</button>`).join('');
+ const unread=S.notif.filter(n=>!n.r).length;document.getElementById('bell').innerHTML=ic('bell')+(unread?'<i></i>':'');
+ const ttl=base==='bike'?bk(arg).n:base==='group'?(GROUPS[+arg]||GROUPS[0])[1]:TITLES[base]||'MotoGPT';document.getElementById('ttl').textContent=ttl;
+ const isTab=TABS.some(t=>t[0]===base);
+ document.getElementById('mtop').innerHTML=base==='home'?`<button class="av" data-go="profile" style="width:44px;height:44px" aria-label="Profile">AK</button><div style="flex:1"><span class="mu sm">Good morning</span><h1 style="font-size:19px">Arjun</h1></div><button class="ib" data-go="notifications" aria-label="Notifications">${ic('bell')}${unread?'<i></i>':''}</button>`:`${isTab?'':back}<h1>${esc(base==='bike'?'Details':ttl)}</h1>`;
+ view.innerHTML=(V[base]||V.home)(arg);clearInterval(window.__clk);if(base==='ridelive'&&S.live){const tick=()=>{const c=document.getElementById('clock');if(!c)return;const s=Math.floor((Date.now()-S.live.start)/1000);c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};tick();window.__clk=setInterval(tick,1000)}const th=document.getElementById('thread');if(th)th.lastElementChild?.scrollIntoView({block:'nearest'});
+};
+const go=r=>{if(r!==route)hist.push(route);route=r;try{history.replaceState(null,'',r==='home'?location.pathname+location.search:'#'+r)}catch(e){}render();(document.querySelector('.phone main')||window).scrollTo(0,0);save()};
+window.MG={go,S,render,get route(){return route},reply:t=>{S.chat.push({me:1,t});S.chat.push({me:0,...reply(t)});render()}};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');const g=e.target.closest('[data-go]');
+ if(a){const [k,v,w]=a.dataset.act.split(':');e.preventDefault();e.stopPropagation();
+  const A={phone:()=>{root.classList.toggle('phone');render()},back:()=>{route=hist.pop()||'home';render()},
+  save:()=>{S.saved=S.saved.includes(v)?S.saved.filter(x=>x!==v):[...S.saved,v];toast(S.saved.includes(v)?'Saved':'Removed from saved')},
+  addcmp:()=>{if(!S.cmp.includes(v)){if(S.cmp.length>=3)S.cmp.shift();S.cmp.push(v)}go('compare')},rmcmp:()=>{S.cmp=S.cmp.filter(x=>x!==v)},
+  book:()=>{S.booked={id:v,dealer:'Velocity Motors, Gandhipuram',when:'Sat, 2:00 PM'};toast('Test ride requested')},
+  btab:()=>S.btab=v,ftab:()=>S.ftab=v,ten:()=>S.emi.ten=+v,cat:()=>S.disc.cat=v,resetdisc:()=>S.disc={...D.disc},
+  use:()=>S.profile.use=v,pillion:()=>S.profile.pillion=!S.profile.pillion,rerank:()=>{S.chat.push({me:0,...reply('')});toast('Matches updated')},
+  ask:()=>MG.reply(v),
+  sbike:()=>S.studio.bike=v.startsWith('Apex')?'apex':'trail',col:()=>S.studio.col=+v,fin:()=>S.studio.fin=v,part:()=>{const p=S.studio.parts;S.studio.parts=p.includes(v)?p.filter(x=>x!==v):[...p,v]},savebuild:()=>{const st=S.studio;S.builds.unshift({bike:st.bike,col:COLS[st.col][0],fin:st.fin,parts:[...st.parts],d:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'})});toast('Build saved to your profile')},
+  done:()=>{const t=S.g.tasks.find(x=>x.id==v);S.g.tasks=S.g.tasks.filter(x=>x.id!=v);S.g.done.unshift({t:t.t,d:'Today · '+S.g.odo.toLocaleString('en-IN')+' km',c:t.id===1?3200:0});if(t.id===1)S.g.next+=5000;toast('Marked as done')},
+  ck:()=>S.ride.checks[v]=S.ride.checks[v]?0:1,startride:()=>{S.live={start:Date.now()};go('ridelive');return 'skip'},
+  like:()=>{S.liked=S.liked.includes(+v)?S.liked.filter(x=>x!==+v):[...S.liked,+v]},
+  notif:()=>{S.notif[v].r=1;go(S.notif[v].go);return 'skip'},readall:()=>S.notif.forEach(n=>n.r=1),
+  reset:()=>{try{localStorage.removeItem(SKEY)}catch(x){}Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,structuredClone(D));toast('Demo data reset')},
+  signout:()=>{S.signed=false;S.ob={step:-1,phone:'',otp:''}},ob:()=>S.ob.step=+v,obset:()=>S.profile[v]=isNaN(+w)?w:+w,obdone:()=>{S.signed=true;S.ob.step=0;route='finder';S.chat.push({me:0,...reply('')})},noop:()=>'skip',emifor:()=>{S.emi.bike=v;S.emi.down=Math.min(S.emi.down,bk(v).price);S.ftab='EMI';go('finance');return 'skip'},bdeal:()=>S.bk.dealer=+v,bday:()=>S.bk.day=v,btime:()=>S.bk.time=v,bconfirm:()=>{S.booked={id:v,dealer:DEALERS[S.bk.dealer][0],when:S.bk.day+' Dec, '+S.bk.time};go('booked');return 'skip'},plan:()=>S.plan=v,trial:()=>{S.pro=!S.pro;toast(S.pro?'7-day trial started (demo)':'Trial cancelled')},set:()=>S.set[v]=!S.set[v],units:()=>S.units=v,join:()=>{S.joined=S.joined.includes(+v)?S.joined.filter(x=>x!==+v):[...S.joined,+v]},shtrip:()=>{const x=S.trips[v];S.posts.unshift({id:Date.now(),n:S.profile.name,m:'Trailmaster 450 · now',tg:'Trip',t:`${x.t}: ${x.km} km in about ${Math.floor(x.h)}h ${Math.round(x.h%1*60)}m. ${x.note||''}`.trim(),img:x.img,l:0});go('community');toast('Shared to community');return 'skip'},endride:()=>{const km=S.ride.dist,h=km/S.ride.speed;S.trips.unshift({img:'ride',t:`${S.ride.from} → ${S.ride.to}`,d:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'}),km,h,note:''});S.ride.checks=[0,0,0,0,0,0];go('trip-0');toast('Ride saved');return 'skip'},exp:()=>S.profile.exp=v,terms:()=>{S.ob.terms=!S.ob.terms}};
+  if(A[k]&&A[k]()!=='skip')render();save();return}
+ if(g){e.preventDefault();go(g.dataset.go)}});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,$=i=>document.getElementById(i);
+ if(id==='chatf'){const t=$('chatin').value.trim();if(t)MG.reply(t)}
+ if(id==='fillf'){const odo=+$('fo').value,l=+$('fl').value,p=+$('fpr').value,last=S.g.fills[S.g.fills.length-1];if(odo<=last.odo||l<=0){toast('Odometer must be above '+last.odo.toLocaleString('en-IN')+' km');return}S.g.fills.push({d:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'}),odo,l,p});S.g.odo=odo;toast(((odo-last.odo)/l).toFixed(1)+' km/l since last fill');render()}
+ if(id==='tripf'){Object.assign(S.ride,{from:$('rf').value||'Start',to:$('rt').value||'Destination',dist:Math.max(1,+$('rd').value),speed:Math.max(10,+$('rs').value)});render()}
+ if(id==='postf'){const t=$('pt').value.trim();if(!t)return;S.posts.unshift({id:Date.now(),n:S.profile.name,m:'Trailmaster 450 · now',tg:$('ptg').value,t,l:0});render();toast('Posted')}
+ if(id==='suf'){const n=$('sn').value.trim(),ph=$('sp').value.trim();if(!n||!ph){toast('Add your name and phone number');return}S.profile.name=n;S.profile.city=$('sc').value.trim()||S.profile.city;S.ob.phone=ph;S.ob.from=6;S.ob.step=1;render()}
+ if(id==='epf'){S.profile.name=$('en').value.trim()||S.profile.name;S.profile.city=$('ec').value.trim()||S.profile.city;toast('Profile saved');go('profile');return}
+ if(id==='adf'){const t=$('adt').value,e=$('ade').value;S.g.docs.unshift({t,exp:e});toast('Document added');go('garage');return}
+ if(id==='abf'){S.myb.push({id:$('abm').value,nick:$('abn').value.trim(),odo:Math.max(0,+$('abo').value||0)});toast('Motorcycle added');go('garage');return}
+ if(id==='svf'){const t=$('svt').value,c=Math.max(0,+$('svc').value||0),o=+$('svo').value||S.g.odo;S.g.done.unshift({t,d:new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+' · '+o.toLocaleString('en-IN')+' km',c});const tk=S.g.tasks.find(x=>x.t===t);if(tk)S.g.tasks=S.g.tasks.filter(x=>x!==tk);if(t==='Periodic service')S.g.next=o+5000;toast('Service record saved');go('garage');return}
+ if(id==='phf'){S.ob.phone=$('ph').value||'+91 98765 43210';S.ob.step=1;render()}
+ if(id==='otpf'){const c=[0,1,2,3,4,5].map(i=>$('o'+i).value).join('');if(!/^\d{6}$/.test(c)){toast('Enter all 6 digits');return}S.ob.step=2;render()}
+ save()});
+document.addEventListener('input',e=>{const t=e.target,v=t.value,$=i=>document.getElementById(i);
+ const live={dq:()=>{S.disc.q=v;const p=t.selectionStart;render();const n=$('dq');n.focus();n.setSelectionRange(p,p)},dsort:()=>{S.disc.sort=v;render()},dmax:()=>{S.disc.max=+v;$('dmaxv').textContent=lakh(+v)},
+ pb:()=>{S.profile.budget=+v;$('pbv').textContent=lakh(+v)},ps:()=>{S.profile.seat=+v;$('psv').textContent=v+' mm'},
+ eb:()=>{S.emi.bike=v;S.emi.down=Math.min(S.emi.down,bk(v).price);render()},ed:()=>{S.emi.down=+v;render();$('ed').focus()},er:()=>{S.emi.rate=+v;render();$('er').focus()},
+ fd:()=>{S.fuel.daily=Math.max(0,+v)},fy:()=>{S.fuel.days=Math.max(0,+v)},fp:()=>{S.fuel.price=Math.max(0,+v)},addc:()=>{if(v){S.cmp.push(v);render()}},gsearch:()=>{S.disc.q=v;if(route!=='discover')go('discover');else render();const n=$('gsearch');n.focus()}};
+ if(live[t.id]){live[t.id]();save()}
+ if(/^o\d$/.test(t.id)&&v){const n=$('o'+(+t.id[1]+1));if(n)n.focus()}});
+document.addEventListener('change',e=>{if(['dmax','fd','fy','fp'].includes(e.target.id))render()});
+addEventListener('resize',()=>{const was=root.classList.contains('m');layout();if(was!==root.classList.contains('m'))render()});
+const OK=['home','discover','finder','compare','finance','studio','garage','ride','community','profile','notifications','booked','pro','settings','editprofile','help','ridelive','emergency','adddoc','addbike','service'];
+const fromHash=()=>{const h=location.hash.slice(1);if(OK.includes(h)||/^(bike|book)-[a-z]+$/.test(h)||/^(trip|group)-\d+$/.test(h))route=h;if(h==='welcome'){S.signed=false;S.ob.step=-1}};
+addEventListener('hashchange',()=>{fromHash();render()});
+if(/[?&]phone/.test(location.search))root.classList.add('phone');
+fromHash();
+const start=d=>{if(d&&d.disc)Object.assign(S,d);render()};
+start();
+}
+</script>
+</body>
+</html>
